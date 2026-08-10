@@ -57,6 +57,7 @@ jobs:
           git diff --exit-code
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
 
+
   product:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: "Product"
@@ -84,6 +85,7 @@ jobs:
           set -euo pipefail
           git diff --exit-code
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
+
 
   checks:
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
