@@ -32,14 +32,6 @@ jobs:
             accept-flake-config = true
             max-jobs = auto
 
-      - name: Formatter diagnostic
-        run: |
-          nix shell nixpkgs#nixfmt --command bash -c '
-            find . -type f -name "*.nix" -not -path "./.git/*" -exec nixfmt {} +
-            git diff -- .
-            exit 1
-          '
-
       - name: "Nix formatting"
         run: nix run .#phenix-maintenance -- check nix-format
 
