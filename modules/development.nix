@@ -4,10 +4,11 @@
     { pkgs, ... }:
     let
       maintenanceLib = inputs.phenix-flake-ci.lib;
-      root = ''
+      repositoryRoot = ''
         repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
         cd "$repo_root"
       '';
+
       sourceCi = {
         enable = true;
         stage = "source";
@@ -33,6 +34,7 @@
           enable = true;
           preCommit = [ "fix" ];
         };
+
         commands = {
           all = {
             description = "Run the complete validation graph";
@@ -55,61 +57,104 @@
             commands = {
               nix-format = {
                 description = "Nix formatting";
-                ci = sourceCi // { stepName = "Nix formatting"; };
-                runtimeInputs = pkgs: [ pkgs.findutils pkgs.git pkgs.nixfmt ];
+                ci = sourceCi // {
+                  stepName = "Nix formatting";
+                };
+                runtimeInputs = pkgs: [
+                  pkgs.findutils
+                  pkgs.git
+                  pkgs.nixfmt
+                ];
                 exec = ''
-                  ${root}
-                  find . -type f -name '*.nix' -not -path './.git/*' -print0 |
+                  ${repositoryRoot}
+                  find . -type f -name '*.nix' \
+                    -not -path './.git/*' \
+                    -print0 |
                     xargs -0 -r nixfmt --check
                 '';
               };
+
               statix = {
                 description = "Nix static analysis";
-                ci = sourceCi // { stepName = "Statix"; };
-                runtimeInputs = pkgs: [ pkgs.git pkgs.statix ];
+                ci = sourceCi // {
+                  stepName = "Statix";
+                };
+                runtimeInputs = pkgs: [
+                  pkgs.git
+                  pkgs.statix
+                ];
                 exec = ''
-                  ${root}
+                  ${repositoryRoot}
                   statix check --ignore '.git/**'
                 '';
               };
+
               deadnix = {
                 description = "Unused Nix code";
-                ci = sourceCi // { stepName = "Deadnix"; };
-                runtimeInputs = pkgs: [ pkgs.deadnix pkgs.git ];
+                ci = sourceCi // {
+                  stepName = "Deadnix";
+                };
+                runtimeInputs = pkgs: [
+                  pkgs.deadnix
+                  pkgs.git
+                ];
                 exec = ''
-                  ${root}
+                  ${repositoryRoot}
                   deadnix --fail --no-lambda-arg --no-lambda-pattern-names
                 '';
               };
+
               actionlint = {
                 description = "GitHub Actions syntax";
-                ci = sourceCi // { stepName = "Actionlint"; };
-                runtimeInputs = pkgs: [ pkgs.actionlint pkgs.findutils pkgs.git ];
+                ci = sourceCi // {
+                  stepName = "Actionlint";
+                };
+                runtimeInputs = pkgs: [
+                  pkgs.actionlint
+                  pkgs.findutils
+                  pkgs.git
+                ];
                 exec = ''
-                  ${root}
-                  find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 |
+                  ${repositoryRoot}
+                  find .github/workflows -type f \
+                    \( -name '*.yml' -o -name '*.yaml' \) -print0 |
                     xargs -0 -r actionlint
                 '';
               };
+
               flake-eval = {
                 description = "Flake output evaluation";
-                ci = sourceCi // { stepName = "Flake evaluation"; };
-                runtimeInputs = pkgs: [ pkgs.git pkgs.nix ];
+                ci = sourceCi // {
+                  stepName = "Flake evaluation";
+                };
+                runtimeInputs = pkgs: [
+                  pkgs.git
+                  pkgs.nix
+                ];
                 exec = ''
-                  ${root}
+                  ${repositoryRoot}
                   nix flake check --no-build --print-build-logs
                 '';
               };
+
               workflow-sync = {
                 description = "Committed workflow matches the maintenance declaration";
-                ci = sourceCi // { stepName = "Generated workflow"; };
-                runtimeInputs = pkgs: [ pkgs.diffutils pkgs.git pkgs.nix ];
+                ci = sourceCi // {
+                  stepName = "Generated workflow";
+                };
+                runtimeInputs = pkgs: [
+                  pkgs.diffutils
+                  pkgs.git
+                  pkgs.nix
+                ];
                 exec = ''
-                  ${root}
+                  ${repositoryRoot}
                   system="$(nix eval --impure --raw --expr builtins.currentSystem)"
                   generated="$(mktemp)"
                   trap 'rm -f "$generated"' EXIT
-                  nix eval --raw ".#packages.$system.phenix-maintenance.phenixMaintenance.ci.github.workflow" > "$generated"
+                  nix eval --raw \
+                    ".#packages.$system.phenix-maintenance.phenixMaintenance.ci.github.workflow" \
+                    > "$generated"
                   diff -u .github/workflows/ci.yml "$generated"
                 '';
               };
@@ -121,10 +166,15 @@
             order = [ "program-library" ];
             commands.program-library = {
               description = "Exercise store/dev wrapper behavior";
-              ci = productCi // { stepName = "Program wrapper behavior"; };
-              runtimeInputs = pkgs: [ pkgs.git pkgs.nix ];
+              ci = productCi // {
+                stepName = "Program wrapper behavior";
+              };
+              runtimeInputs = pkgs: [
+                pkgs.git
+                pkgs.nix
+              ];
               exec = ''
-                ${root}
+                ${repositoryRoot}
                 system="$(nix eval --impure --raw --expr builtins.currentSystem)"
                 nix build --no-link --print-build-logs ".#checks.$system.phenix-program-lib"
               '';
@@ -133,12 +183,20 @@
 
           fix = {
             description = "Apply deterministic Nix normalization";
-            runtimeInputs = pkgs: [ pkgs.deadnix pkgs.findutils pkgs.git pkgs.nixfmt pkgs.statix ];
+            runtimeInputs = pkgs: [
+              pkgs.deadnix
+              pkgs.findutils
+              pkgs.git
+              pkgs.nixfmt
+              pkgs.statix
+            ];
             exec = ''
-              ${root}
+              ${repositoryRoot}
               statix fix
               deadnix --edit --no-lambda-arg --no-lambda-pattern-names
-              find . -type f -name '*.nix' -not -path './.git/*' -print0 |
+              find . -type f -name '*.nix' \
+                -not -path './.git/*' \
+                -print0 |
                 xargs -0 -r nixfmt
             '';
           };
@@ -162,6 +220,7 @@
         ];
         shellHook = ''
           ${maintenancePackage.shellHook}
+
           echo "phenix-pins dev shell"
           echo "  all:    maintenance all"
           echo "  check:  maintenance check"
